@@ -195,10 +195,15 @@ export default function App() {
           key={importText}
           text={importText}
           shoppingItems={shoppingItems}
+          recipes={recipes}
           onClose={closeImport}
           onConfirm={(items) => {
             addMultipleShoppingItems(items);
             setCurrentTab('courses');
+          }}
+          onSaveRecipe={(recipe, ingredients) => {
+            addRecipe(recipe, ingredients);
+            setCurrentTab('recettes');
           }}
         />
       )}
