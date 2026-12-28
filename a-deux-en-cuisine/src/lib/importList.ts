@@ -11,14 +11,14 @@ export interface ParsedListItem {
 
 // Unités reconnues après un nombre : « 300 g », « 2 c. à soupe », « 1 gousse »…
 const UNITS = [
-  'kg', 'g', 'mg', 'litres?', 'l', 'dl', 'cl', 'ml',
+  'kg', 'grammes?', 'g', 'mg', 'litres?', 'l', 'dl', 'cl', 'ml',
   'c\\. à soupe', 'c\\. à café', 'c\\.à\\.s\\.?', 'c\\.à\\.c\\.?', 'cs', 'cc',
   'cuillères? à soupe', 'cuillères? à café',
   'pincées?', 'gousses?', 'tranches?', 'boîtes?', 'sachets?', 'bottes?', 'feuilles?',
   'brins?', 'branches?', 'tiges?', 'pots?', 'paquets?', 'briques?', 'bouteilles?',
-  'canettes?', 'filets?', 'morceaux?', 'poignées?', 'verres?', 'tasses?', 'barquettes?',
+  'canettes?', 'filets?', 'morceaux?', 'poignées?', 'verres?', 'tasses?', 'barquettes?', 'bouquets?',
 ];
-const NUMBER = '\\d+(?:[.,]\\d+)?(?:\\s*\\/\\s*\\d+)?|[½¼¾⅓⅔]';
+const NUMBER = '\\d+\\s+[½¼¾⅓⅔]|\\d+(?:[.,]\\d+)?(?:\\s*\\/\\s*\\d+)?|[½¼¾⅓⅔]';
 const QUANTITY_RE = new RegExp(
   `^((?:${NUMBER})(?:\\s*(?:-|–|à)\\s*(?:${NUMBER}))?)\\s*(?:(${UNITS.join('|')})(?![\\p{L}]))?\\s*(.*)$`,
   'iu'
@@ -117,6 +117,31 @@ export function aisleForSection(section: string, aisles: readonly Aisle[]): Aisl
     if (similar) return similar;
   }
   return aisles.find((a) => sharesWord(a, keywords(section))) ?? null;
+}
+
+// N'importe quel lien Cookidoo : la fonction serveur suit les redirections (liens courts de partage…)
+const RECIPE_URL_RE = /https:\/\/(?:www\.)?cookidoo\.[a-z.]+\/[^\s]+/i;
+
+/**
+ * Lien de recette Cookidoo, quand le texte partagé n'est que ça (partage depuis la page d'une recette :
+ * « Endives au jambon https://cookidoo.be/recipes/recipe/fr-BE/r… »), sinon null.
+ */
+export function findCookidooRecipeUrl(text: string): string | null {
+  const url = text.match(RECIPE_URL_RE)?.[0];
+  if (!url) return null;
+  const otherLines = text.replace(url, '').split(/\r?\n/).filter((l) => l.trim());
+  return otherLines.length <= 2 ? url : null;
+}
+
+const FRACTIONS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 };
+
+/** Quantité texte → nombre + unité pour une recette (« 1 ½ c. à café » → 1.5, « c. à café ») */
+export function splitQuantity(quantity: string): { quantity: number | null; unit: string | null } {
+  const m = quantity.match(/^(\d+(?:[.,]\d+)?)?\s*([½¼¾⅓⅔])?\s*(.*)$/);
+  const whole = m?.[1] ? parseFloat(m[1].replace(',', '.')) : 0;
+  const fraction = m?.[2] ? FRACTIONS[m[2]] : 0;
+  if (!m || (!m[1] && !m[2]) || /^[-–à/]/.test(m[3])) return { quantity: null, unit: quantity || null };
+  return { quantity: Math.round((whole + fraction) * 100) / 100, unit: m[3].trim() || null };
 }
 
 const HASH_PREFIX = '#import=';
