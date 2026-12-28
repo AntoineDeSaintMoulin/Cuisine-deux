@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { TabType, Recipe } from './types';
 import { useData } from './hooks/useData';
 import { Header } from './components/Header';
@@ -14,6 +14,8 @@ import { RecipeOptionsProvider } from './lib/recipeOptions';
 import { useTags } from './hooks/useTags';
 import { SplashScreen } from './components/SplashScreen';
 import { buildKnownIngredients } from './components/recipes/IngredientNameInput';
+import { ImportListModal } from './components/shopping/ImportListModal';
+import { readImportFromHash } from './lib/importList';
 
 // test de déploiement antoine
 
@@ -23,6 +25,23 @@ export default function App() {
   // Recette à planifier : transmise au calendrier, qui ouvre le formulaire avec la recette présélectionnée  
   const [planRequest, setPlanRequest] = useState<Recipe | null>(null);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
+  // Liste partagée depuis une autre app (raccourci iPhone → …/#import=<texte>)
+  const [importText, setImportText] = useState<string | null>(() => readImportFromHash(window.location.hash));
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const text = readImportFromHash(window.location.hash);
+      if (text) setImportText(text);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const closeImport = () => {
+    setImportText(null);
+    // On retire le texte de l'adresse pour ne pas le réimporter en rechargeant la page
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  };
 
   const {
     aisleNames,
@@ -169,6 +188,20 @@ export default function App() {
         onDelete={deleteAisle}
         onMove={moveAisle}
       />
+
+      {/* Import d'une liste partagée (Cookidoo…) */}
+      {importText && (
+        <ImportListModal
+          key={importText}
+          text={importText}
+          shoppingItems={shoppingItems}
+          onClose={closeImport}
+          onConfirm={(items) => {
+            addMultipleShoppingItems(items);
+            setCurrentTab('courses');
+          }}
+        />
+      )}
 
       {/* Fixed Bottom Navigation */}
       <BottomNav
