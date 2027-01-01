@@ -50,4 +50,4 @@ export interface ShoppingItem {
   created_at?: string;
 }
 
-export type TabType = 'courses' | 'calendrier' | 'recettes';
+export type TabType = 'courses' | 'calendrier' | 'recettes' | 'vins';

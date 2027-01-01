@@ -16,6 +16,8 @@ import { SplashScreen } from './components/SplashScreen';
 import { buildKnownIngredients } from './components/recipes/IngredientNameInput';
 import { ImportListModal } from './components/shopping/ImportListModal';
 import { readImportFromHash } from './lib/importList';
+import { useWine } from './hooks/useWine';
+import { WineTab } from './components/wine/WineTab';
 
 // test de déploiement antoine
 
@@ -81,6 +83,9 @@ export default function App() {
 
   // Tags des recettes (liste commune gérée depuis l'éditeur de recette)
   const { tagNames, tagsTableMissing, addTag, deleteTag, tagUsage } = useTags({ recipes, setRecipes, persist, isOnline });
+
+  // Frigo à vin (tables Supabase wines, wine_bottles…)
+  const wineStore = useWine({ persist, isOnline });
 
   // Unchecked items count for bottom nav badge
   const uncheckedShoppingCount = shoppingItems.filter((i) => !i.checked).length;
@@ -152,6 +157,8 @@ export default function App() {
             shoppingItems={shoppingItems}
           />
         )}
+
+        {currentTab === 'vins' && <WineTab store={wineStore} recipes={recipes} meals={meals} />}
       </main>
 
       {/* Discrete Offline Indicator */}

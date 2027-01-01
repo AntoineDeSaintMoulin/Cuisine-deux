@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingBasket, CalendarDays, BookHeart } from 'lucide-react';
+import { ShoppingBasket, CalendarDays, BookHeart, Wine } from 'lucide-react';
 import { TabType } from '../types';
 
 interface BottomNavProps {
@@ -17,11 +17,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     { id: 'courses', label: 'Courses', icon: ShoppingBasket },
     { id: 'calendrier', label: 'Calendrier', icon: CalendarDays },
     { id: 'recettes', label: 'Recettes', icon: BookHeart },
+    { id: 'vins', label: 'Frigo à vin', icon: Wine },
   ];
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#FFFDF9]/95 backdrop-blur-md border-t border-[#E8DDD2] safe-pb transition-transform shadow-[0_-4px_16px_rgba(62,44,35,0.04)]">
-      <div className="max-w-md mx-auto grid grid-cols-3 h-16">
+      <div className="max-w-md mx-auto grid grid-cols-4 h-16">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = currentTab === tab.id;
