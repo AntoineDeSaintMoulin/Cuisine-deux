@@ -40,7 +40,8 @@ const PROFILES: Profile[] = [
   { keys: ['chinon', 'bourgueil', 'saumur', 'anjou'], color: 'rouge', ages: [2, 3, 7, 10], body: 'moyen', temp: [15, 16], decant: 30 },
   // Grands blancs
   { keys: ['montrachet', 'corton-charlemagne', 'chablis grand cru'], color: 'blanc', ages: [4, 6, 14, 20], body: 'corse', prestige: true, temp: [12, 13], decant: 0 },
-  { keys: ['meursault', 'puligny', 'chassagne', 'chablis premier cru', 'chablis 1er cru', 'fourchaume', 'vaillons', 'montee de tonnerre', 'mont de milieu'], color: 'blanc', ages: [3, 5, 10, 12], body: 'corse', prestige: true, temp: [11, 13], decant: 0 },
+  { keys: ['chablis premier cru', 'chablis 1er cru', 'fourchaume', 'vaillons', 'montee de tonnerre', 'mont de milieu'], color: 'blanc', ages: [3, 5, 10, 12], body: 'moyen', prestige: true, temp: [11, 13], decant: 0 },
+  { keys: ['meursault', 'puligny', 'chassagne'], color: 'blanc', ages: [3, 5, 10, 12], body: 'corse', prestige: true, temp: [11, 13], decant: 0 },
   { keys: ['chablis', 'pouilly-fuisse', 'pouilly fuisse', 'saint-veran', 'macon', 'bourgogne'], color: 'blanc', ages: [1, 2, 5, 7], body: 'moyen', temp: [10, 12], decant: 0 },
   { keys: ['sancerre', 'pouilly-fume', 'pouilly fume', 'menetou', 'quincy', 'reuilly'], color: 'blanc', ages: [1, 1, 3, 5], body: 'leger', temp: [9, 11], decant: 0 },
   { keys: ['savennieres', 'vouvray', 'montlouis', 'alsace grand cru', 'riesling'], color: 'blanc', ages: [2, 4, 10, 15], body: 'moyen', temp: [10, 12], decant: 0 },

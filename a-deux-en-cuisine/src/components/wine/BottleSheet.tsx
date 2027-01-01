@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { BookmarkCheck, BookmarkPlus, CopyPlus, MoveRight, Pencil, Star, Trash2, Wine as WineIcon, X } from 'lucide-react';
+import { BookmarkCheck, BookmarkPlus, ChevronDown, CopyPlus, MoveRight, Pencil, Star, Trash2, UtensilsCrossed, Wine as WineIcon, X } from 'lucide-react';
+import type { Recipe } from '../../types';
+import { pairingsForWine } from '../../lib/wineTonight';
 import type { Bottle, Wine } from '../../types/wine';
 import type { WineStore } from '../../hooks/useWine';
 import { isActive } from '../../hooks/useWine';
@@ -24,6 +26,7 @@ interface Props {
   onMove: (bottle: Bottle) => void;
   onOpened: (bottle: Bottle) => void;
   onAddSame: (wine: Wine) => void;
+  recipes?: Recipe[];
 }
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -33,7 +36,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
   </div>
 );
 
-export const BottleSheet: React.FC<Props> = ({ store, bottle: initial, onClose, onEdit, onMove, onOpened, onAddSame }) => {
+export const BottleSheet: React.FC<Props> = ({ store, bottle: initial, onClose, onEdit, onMove, onOpened, onAddSame, recipes = [] }) => {
   // on relit la bouteille dans le store pour suivre les modifications
   const bottle = store.bottles.find((b) => b.id === initial.id) ?? initial;
   const wine = store.wines.find((w) => w.id === bottle.wine_id);
@@ -48,6 +51,7 @@ export const BottleSheet: React.FC<Props> = ({ store, bottle: initial, onClose, 
   const [vDate, setVDate] = useState(todayIso());
   const [vSource, setVSource] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pairOpen, setPairOpen] = useState(false);
 
   if (!wine) {
     return (
@@ -143,6 +147,18 @@ export const BottleSheet: React.FC<Props> = ({ store, bottle: initial, onClose, 
           <Row label="Carafage">{formatDecant(wine)}{est('decant_minutes')}</Row>
         </div>
         {wine.notes && <p className="text-sm italic text-[#7E6F65] whitespace-pre-line">{wine.notes}</p>}
+
+        {/* Accord inversé */}
+        <div className="rounded-2xl border border-[#E8DDD2] px-3 py-2">
+          <button type="button" className="w-full flex items-center justify-between text-xs font-bold" onClick={() => setPairOpen((v) => !v)}>
+            <span className="flex items-center gap-1.5">
+              <UtensilsCrossed className="w-3.5 h-3.5 text-[#7A8B69]" />
+              Avec quoi la boire ?
+            </span>
+            <ChevronDown className={`w-4 h-4 transition-transform ${pairOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {pairOpen && <ReversePairingList wine={wine} recipes={recipes} />}
+        </div>
 
         {/* Achat */}
         <div className="rounded-2xl border border-[#E8DDD2] px-3 py-2">
@@ -331,5 +347,42 @@ export const BottleSheet: React.FC<Props> = ({ store, bottle: initial, onClose, 
         </div>
       </div>
     </Sheet>
+  );
+};
+
+const ReversePairingList: React.FC<{ wine: Wine; recipes: Recipe[] }> = ({ wine, recipes }) => {
+  const { dishes, recipes: matches } = pairingsForWine(wine, recipes);
+  return (
+    <div className="mt-2 space-y-2">
+      {dishes.length === 0 ? (
+        <p className="text-xs text-[#7E6F65]">Pas d’accord type connu pour ce vin : fiez-vous à vos envies.</p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {dishes.map((d) => (
+            <span
+              key={d.label}
+              className={`px-2 py-0.5 rounded-full border text-[11px] ${d.strong ? 'border-[#7A8B69] bg-[#EFF3ED] text-[#4A633F] font-semibold' : 'border-[#E8DDD2] text-[#7E6F65]'}`}
+            >
+              {d.label}
+            </span>
+          ))}
+        </div>
+      )}
+      <div>
+        <p className="text-[11px] font-semibold text-[#3E2C23]">Dans vos recettes</p>
+        {matches.length === 0 ? (
+          <p className="text-[11px] text-[#7E6F65]">Aucune de vos recettes ne s’accorde clairement avec ce vin.</p>
+        ) : (
+          <ul className="mt-1 space-y-0.5">
+            {matches.map((m) => (
+              <li key={m.recipe.id} className="text-xs flex items-center justify-between gap-2">
+                <span className="truncate">{m.recipe.name}</span>
+                <span className={`text-[10px] shrink-0 ${m.strong ? 'text-[#4A633F] font-semibold' : 'text-[#7E6F65]'}`}>{m.strong ? 'très bon accord' : 'bon accord'}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 };

@@ -3,6 +3,7 @@ import { X, Calendar, ShoppingBasket, Edit, Trash2, Clock, Check, ChefHat, Spark
 import { Recipe, Meal, RecipeIngredient, ShoppingItem } from '../../types';
 import { formatFrenchDate, getTodayDateString } from '../../lib/utils';
 import { GenerateGroceryModal } from '../calendar/GenerateGroceryModal';
+import { RecipeWineCard } from '../wine/WinePairingHint';
 
 interface RecipeModalProps {
   recipe: Recipe | null;
@@ -134,6 +135,9 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               <span>Planifier au calendrier</span>
             </button>
           </div>
+
+          {/* Vin conseillé, pris dans le frigo à vin */}
+          <RecipeWineCard recipe={recipe} date={linkedMeal?.date} />
 
           {/* Ingredients list */}
           <div>
