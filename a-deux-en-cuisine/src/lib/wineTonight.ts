@@ -1,4 +1,5 @@
-import type { Bottle, FridgeConfig, Maturity, Valuation, Wine, WineColor } from '../types/wine';
+import type { Bottle, FridgeConfig, Maturity, Tasting, Valuation, Wine, WineColor } from '../types/wine';
+import type { Recipe } from '../types';
 import { bottleValue, formatDecant, formatLocation, formatTemp, isBigBottle, maturityOf, normalize, profileFor, type Body } from './wineRules';
 
 /* ============================================================================
@@ -87,7 +88,7 @@ export interface TonightResult {
   dishLabel?: string;
 }
 
-function detectDish(dish: string): DishRule | undefined {
+export function detectDish(dish: string): DishRule | undefined {
   const hay = ` ${normalize(dish)} `;
   return DISH_RULES.find((r) => r.keys.some((k) => hay.includes(normalize(k))));
 }
@@ -96,13 +97,14 @@ function detectDish(dish: string): DishRule | undefined {
 const isSweetWhite = (wine: Wine) =>
   wine.color === 'blanc' && /\b(doux|moelleux|tendresse|vendanges tardives|sweet|demi-sec)\b/.test(normalize([wine.name, wine.appellation, wine.notes].join(' ')));
 
-function pairingScore(rule: DishRule | undefined, wine: Wine): number {
+export function pairingScore(rule: DishRule | undefined, wine: Wine): number {
   if (!rule) return 18; // plat inconnu : accord neutre
   const body = profileFor(wine).body;
   let best = 0;
   if (isSweetWhite(wine)) {
     if (rule.id === 'dessert') best = 32;
     if (rule.id === 'epice' || rule.id === 'apero' || rule.id === 'fromage') best = 30;
+    return best; // un moelleux ne va ni avec les huîtres ni avec le poisson
   }
   for (const w of rule.wants) {
     if (w.color === wine.color && (!w.body || w.body.includes(body))) best = Math.max(best, w.points);
@@ -145,7 +147,7 @@ const MATURITY_PHRASE: Record<Maturity, string> = {
 
 export function suggestTonight(
   input: TonightInput,
-  data: { wines: Wine[]; bottles: Bottle[]; valuations: Valuation[]; fridge: FridgeConfig },
+  data: { wines: Wine[]; bottles: Bottle[]; valuations: Valuation[]; fridge: FridgeConfig; tastings?: Tasting[] },
   year = new Date().getFullYear()
 ): TonightResult {
   const rule = detectDish(input.dish);
@@ -216,6 +218,13 @@ export function suggestTonight(
     }
     if (value == null) score -= 1; // à égalité, on préfère une bouteille dont on connaît la valeur
 
+    // Vos notes de dégustation affinent le choix
+    const taste = tasteBonus(wine, data.tastings || [], wineById);
+    if (taste.bonus !== 0) {
+      score += taste.bonus;
+      if (taste.reason) why.push(taste.reason);
+    }
+
     if (input.guests > 0 && bottlesNeeded > 1) {
       const count = available.filter((b) => b.wine_id === wine.id).length;
       if (count >= bottlesNeeded) {
@@ -255,4 +264,81 @@ export function suggestTonight(
   }
 
   return { suggestions, dishLabel: rule?.label };
+}
+
+/* ============================================================================
+ * Préférences tirées du journal de dégustation
+ * ========================================================================== */
+
+const tastingAvg = (t: Tasting): number | null => {
+  const notes = [t.rating_1, t.rating_2].filter((n): n is number => n != null).map(Number);
+  return notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : null;
+};
+
+const fmtNote = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+
+/** Bonus (−10 à +10) selon vos notes sur ce vin, sinon sur des vins du même style (couleur + région) */
+export function tasteBonus(wine: Wine, tastings: Tasting[], wineById: Map<string, Wine>): { bonus: number; reason?: string } {
+  const own = tastings.filter((t) => t.wine_id === wine.id).map(tastingAvg).filter((n): n is number => n != null);
+  if (own.length) {
+    const avg = own.reduce((a, b) => a + b, 0) / own.length;
+    const bonus = Math.max(-10, Math.min(10, Math.round((avg - 3) * 5)));
+    return {
+      bonus,
+      reason: avg >= 3.5 ? `Vous l'aviez noté ${fmtNote(avg)}/5.` : avg < 2.5 ? `Vous l'aviez noté seulement ${fmtNote(avg)}/5.` : undefined,
+    };
+  }
+  if (!wine.region) return { bonus: 0 };
+  const style = tastings
+    .filter((t) => {
+      const w = t.wine_id ? wineById.get(t.wine_id) : undefined;
+      return w && w.id !== wine.id && w.color === wine.color && normalize(w.region) === normalize(wine.region);
+    })
+    .map(tastingAvg)
+    .filter((n): n is number => n != null);
+  if (!style.length) return { bonus: 0 };
+  const avg = style.reduce((a, b) => a + b, 0) / style.length;
+  const bonus = Math.max(-6, Math.min(6, Math.round((avg - 3) * 3)));
+  const colorLabel = wine.color === 'rosé' ? 'rosés' : wine.color === 'blanc' ? 'blancs' : wine.color === 'rouge' ? 'rouges' : 'vins';
+  return {
+    bonus,
+    reason: avg >= 3.5 ? `Vous aimez les ${colorLabel} de ${wine.region} (${fmtNote(avg)}/5 en moyenne).` : undefined,
+  };
+}
+
+/* ============================================================================
+ * Accord inversé : avec quoi boire cette bouteille ?
+ * ========================================================================== */
+
+export interface ReversePairing {
+  /** familles de plats, du meilleur accord au moins bon */
+  dishes: { label: string; strong: boolean }[];
+  /** recettes de l'app qui s'accordent */
+  recipes: { recipe: Recipe; label: string; strong: boolean }[];
+}
+
+export function pairingsForWine(wine: Wine, recipes: Recipe[]): ReversePairing {
+  const dishes = DISH_RULES.map((rule) => ({ rule, score: pairingScore(rule, wine) }))
+    .filter((d) => d.score >= 24)
+    .sort((a, b) => b.score - a.score)
+    .map((d) => ({ label: d.rule.label, strong: d.score >= 34 }));
+
+  const recipeMatches = recipes
+    .map((recipe) => {
+      const text = `${recipe.name} ${(recipe.ingredients || []).map((i) => i.name).join(' ')} ${(recipe.tags || []).join(' ')}`;
+      const rule = detectDish(text);
+      return rule ? { recipe, label: rule.label, score: pairingScore(rule, wine) } : null;
+    })
+    .filter((r): r is { recipe: Recipe; label: string; score: number } => r != null && r.score >= 24)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8)
+    .map((r) => ({ recipe: r.recipe, label: r.label, strong: r.score >= 34 }));
+
+  return { dishes, recipes: recipeMatches };
+}
+
+/** Contexte déduit du jour : vendredi et samedi = dîner, sinon soir de semaine */
+export function contextForDate(dateIso: string): TonightContext {
+  const d = new Date(`${dateIso}T12:00:00`).getDay();
+  return d === 5 || d === 6 ? 'diner' : 'semaine';
 }

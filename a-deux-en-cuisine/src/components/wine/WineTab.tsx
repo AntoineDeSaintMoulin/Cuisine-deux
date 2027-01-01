@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Grid3x3, List, Minus, Plus, Settings2, Sparkles, Star, Undo2, Wine as WineIcon, X } from 'lucide-react';
+import { AlertTriangle, BarChart3, BellRing, BookOpen, ChevronDown, Grid3x3, Info, List, Minus, Plus, Settings2, Share2, Sparkles, Star, Undo2, Wine as WineIcon, X } from 'lucide-react';
 import type { Meal, Recipe } from '../../types';
 import type { Bottle, Wine } from '../../types/wine';
 import type { WineStore } from '../../hooks/useWine';
@@ -12,6 +12,10 @@ import { WineList } from './WineList';
 import { TonightModal } from './TonightModal';
 import { TastingModal } from './TastingModal';
 import { FridgeSettingsModal } from './FridgeSettingsModal';
+import { CellarView } from './CellarView';
+import { JournalView } from './JournalView';
+import { GuestLinksModal } from './GuestLinksModal';
+import { wineAlerts, type WineAlert } from '../../lib/wineStats';
 import { ColorDot, MaturityBadge, Sheet, inputClass, labelClass, numOrNull, primaryBtn, secondaryBtn, todayIso } from './ui';
 
 interface Props {
@@ -20,10 +24,21 @@ interface Props {
   meals: Meal[];
 }
 
+type View = 'frigo' | 'liste' | 'cave' | 'journal';
+
+const VIEWS: { id: View; label: string; icon: React.ElementType }[] = [
+  { id: 'frigo', label: 'Frigo', icon: Grid3x3 },
+  { id: 'liste', label: 'Liste', icon: List },
+  { id: 'cave', label: 'Cave', icon: BarChart3 },
+  { id: 'journal', label: 'Journal', icon: BookOpen },
+];
+
 type Toast = { bottleId: string; previous: NonNullable<ReturnType<WineStore['openBottle']>>; label: string; dish?: string };
 
 export const WineTab: React.FC<Props> = ({ store, recipes, meals }) => {
-  const [view, setView] = useState<'frigo' | 'liste'>('frigo');
+  const [view, setView] = useState<View>('frigo');
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [guestOpen, setGuestOpen] = useState(false);
   const [selected, setSelected] = useState<Bottle | null>(null);
   const [form, setForm] = useState<{ wine?: Wine; preferred?: { shelf: number; slot: number } } | null>(null);
   const [addSame, setAddSame] = useState<Wine | null>(null);
@@ -45,10 +60,17 @@ export const WineTab: React.FC<Props> = ({ store, recipes, meals }) => {
   const totalSlots = store.fridge.shelves.reduce((a, b) => a + b, 0);
   const freeCount = store.freeSlots().length;
   const wineById = new Map(store.wines.map((w) => [w.id, w]));
-  const urgent = active.filter((b) => {
-    const m = maturityOf(wineById.get(b.wine_id));
-    return m === 'boire_vite' || m === 'passe';
-  });
+  const alerts = wineAlerts(store, freeCount);
+  const urgentAlerts = alerts.filter((a) => a.tone === 'urgent');
+
+  const onAlertAction = (a: WineAlert) => {
+    if (a.action === 'noter') setView('journal');
+    else if (a.action === 'reservees') setView('cave');
+    else if (a.action === 'reglages') setSettingsOpen(true);
+    else if (a.bottles?.length === 1) setSelected(a.bottles[0]);
+    else setView('liste');
+    setAlertsOpen(false);
+  };
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -90,6 +112,9 @@ export const WineTab: React.FC<Props> = ({ store, recipes, meals }) => {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setGuestOpen(true)} aria-label="Carte des vins pour les invités" className="p-2 rounded-xl border border-[#E8DDD2] bg-[#FFFDF9] text-[#7E6F65]">
+            <Share2 className="w-4 h-4" />
+          </button>
           <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Réglages du frigo" className="p-2 rounded-xl border border-[#E8DDD2] bg-[#FFFDF9] text-[#7E6F65]">
             <Settings2 className="w-4 h-4" />
           </button>
@@ -114,28 +139,57 @@ export const WineTab: React.FC<Props> = ({ store, recipes, meals }) => {
         </span>
       </button>
 
-      {urgent.length > 0 && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>
-            {urgent.length} bouteille{urgent.length > 1 ? 's' : ''} à boire vite :{' '}
-            {Array.from(new Set(urgent.map((b) => wineById.get(b.wine_id)?.name))).filter(Boolean).slice(0, 3).join(', ')}
-            {urgent.length > 3 ? '…' : ''}
-          </span>
+      {/* Alertes */}
+      {alerts.length > 0 && (
+        <div className={`rounded-2xl border px-3 py-2 text-xs ${urgentAlerts.length ? 'border-red-200 bg-red-50 text-red-800' : 'border-[#E8DDD2] bg-[#FFFDF9] text-[#3E2C23]'}`}>
+          <button type="button" onClick={() => setAlertsOpen((v) => !v)} className="w-full flex items-start gap-2 text-left">
+            {urgentAlerts.length ? <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> : <BellRing className="w-4 h-4 shrink-0 mt-0.5 text-[#C65D3B]" />}
+            <span className="flex-1">
+              <span className="font-semibold">{(urgentAlerts[0] || alerts[0]).title}</span>
+              {(urgentAlerts[0] || alerts[0]).detail && <span className="block opacity-80">{(urgentAlerts[0] || alerts[0]).detail}</span>}
+            </span>
+            {alerts.length > 1 && (
+              <span className="shrink-0 flex items-center gap-0.5 font-semibold">
+                +{alerts.length - 1}
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${alertsOpen ? 'rotate-180' : ''}`} />
+              </span>
+            )}
+          </button>
+          {alertsOpen && (
+            <ul className="mt-2 space-y-1.5 border-t border-current/10 pt-2">
+              {alerts.map((a) => (
+                <li key={a.id}>
+                  <button type="button" onClick={() => onAlertAction(a)} className="w-full flex items-start gap-2 text-left rounded-lg bg-white/70 px-2 py-1.5 text-[#3E2C23]">
+                    {a.tone === 'urgent' ? (
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-700" />
+                    ) : a.tone === 'warning' ? (
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
+                    ) : (
+                      <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#7A8B69]" />
+                    )}
+                    <span className="flex-1">
+                      <span className="block font-semibold">{a.title}</span>
+                      {a.detail && <span className="block text-[#7E6F65]">{a.detail}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
       {/* Vue */}
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#E8DDD2]/50">
-        {(['frigo', 'liste'] as const).map((v) => (
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#E8DDD2]/50">
+        {VIEWS.map(({ id, label, icon: Icon }) => (
           <button
-            key={v}
+            key={id}
             type="button"
-            onClick={() => setView(v)}
-            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold transition ${view === v ? 'bg-[#FFFDF9] text-[#3E2C23] shadow-xs' : 'text-[#7E6F65]'}`}
+            onClick={() => setView(id)}
+            className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition ${view === id ? 'bg-[#FFFDF9] text-[#3E2C23] shadow-xs' : 'text-[#7E6F65]'}`}
           >
-            {v === 'frigo' ? <Grid3x3 className="w-3.5 h-3.5" /> : <List className="w-3.5 h-3.5" />}
-            {v === 'frigo' ? 'Plan du frigo' : 'Liste'}
+            <Icon className="w-3.5 h-3.5" />
+            {label}
           </button>
         ))}
       </div>
@@ -192,7 +246,13 @@ export const WineTab: React.FC<Props> = ({ store, recipes, meals }) => {
           )}
         </>
       ) : (
-        <WineList store={store} onShowBottle={setSelected} />
+        view === 'liste' ? (
+          <WineList store={store} onShowBottle={setSelected} />
+        ) : view === 'cave' ? (
+          <CellarView store={store} onShowBottle={setSelected} />
+        ) : (
+          <JournalView store={store} onRate={(b) => setTasting({ bottle: b })} />
+        )
       )}
 
       {/* Fenêtres */}
@@ -205,6 +265,7 @@ export const WineTab: React.FC<Props> = ({ store, recipes, meals }) => {
           onMove={(b) => { setSelected(null); setView('frigo'); setMoving(b); }}
           onOpened={(b) => handleOpened(b)}
           onAddSame={(wine) => { setSelected(null); setAddSame(wine); }}
+          recipes={recipes}
         />
       )}
 
@@ -278,6 +339,8 @@ export const WineTab: React.FC<Props> = ({ store, recipes, meals }) => {
           onOpened={(b, dish) => handleOpened(b, dish)}
         />
       )}
+
+      {guestOpen && <GuestLinksModal onClose={() => setGuestOpen(false)} />}
 
       {settingsOpen && <FridgeSettingsModal fridge={store.fridge} onClose={() => setSettingsOpen(false)} onSave={store.saveFridge} />}
 

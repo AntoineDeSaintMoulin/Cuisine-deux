@@ -18,6 +18,7 @@ import { ImportListModal } from './components/shopping/ImportListModal';
 import { readImportFromHash } from './lib/importList';
 import { useWine } from './hooks/useWine';
 import { WineTab } from './components/wine/WineTab';
+import { WineStoreContext } from './components/wine/WinePairingHint';
 
 // test de déploiement antoine
 
@@ -113,6 +114,7 @@ export default function App() {
       />
 
       {/* Main Content Area */}
+      <WineStoreContext.Provider value={wineStore}>
       <main className="flex-1 w-full max-w-3xl mx-auto">
         {currentTab === 'courses' && (
           <ShoppingTab
@@ -160,6 +162,7 @@ export default function App() {
 
         {currentTab === 'vins' && <WineTab store={wineStore} recipes={recipes} meals={meals} />}
       </main>
+      </WineStoreContext.Provider>
 
       {/* Discrete Offline Indicator */}
       <OfflineIndicator

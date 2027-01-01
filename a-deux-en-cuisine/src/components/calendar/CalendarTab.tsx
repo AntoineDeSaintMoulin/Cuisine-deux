@@ -26,6 +26,7 @@ import {
 import { AddMealModal } from './AddMealModal';
 import { GenerateGroceryModal } from './GenerateGroceryModal';
 import { RecipeModal } from '../recipes/RecipeModal';
+import { MealWineLine, recipeDishText } from '../wine/WinePairingHint';
 import { EditRecipeModal } from '../recipes/EditRecipeModal';
 
 interface CalendarTabProps {
@@ -414,6 +415,13 @@ export const CalendarTab: React.FC<CalendarTabProps> = ({
                                   <p className="text-[10px] text-[#7E6F65] mt-0.5 truncate italic">
                                     {meal.note}
                                   </p>
+                                )}
+                                {/* Vin conseillé pour les repas à venir (midi et soir) */}
+                                {meal.slot !== 'matin' && meal.date >= today && (
+                                  <MealWineLine
+                                    dish={`${meal.title} ${meal.note ?? ''} ${recipeDishText(meal.recipe_id ? recipeMap.get(meal.recipe_id) : null)}`}
+                                    date={meal.date}
+                                  />
                                 )}
                               </div>
                             );

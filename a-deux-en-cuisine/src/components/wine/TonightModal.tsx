@@ -63,7 +63,7 @@ export const TonightModal: React.FC<Props> = ({ store, recipes, meals, onClose, 
     setResult(
       suggestTonight(
         { dish: dish.text, context, guests, mealTime: time },
-        { wines: store.wines, bottles: store.bottles, valuations: store.valuations, fridge: store.fridge }
+        { wines: store.wines, bottles: store.bottles, valuations: store.valuations, fridge: store.fridge, tastings: store.tastings }
       )
     );
   };
